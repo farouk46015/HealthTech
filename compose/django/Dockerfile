@@ -11,6 +11,8 @@ RUN apt-get update \
         postgresql-client \
         libpq-dev \
         gcc \
+        python3-dev \
+        build-essential \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -21,9 +23,6 @@ RUN pip install --upgrade pip \
 
 # Copy project
 COPY . /app/
-
-# Collect static files
-RUN python manage.py collectstatic --noinput
 
 # Run gunicorn
 CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "3", "config.wsgi:application"]
