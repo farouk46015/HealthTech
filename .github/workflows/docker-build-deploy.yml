@@ -1,0 +1,132 @@
+name: Docker Build and Deploy
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_run:
+    workflows: ["CI"]
+    branches: [ main ]
+    types:
+      - completed
+
+jobs:
+  build-and-push:
+    name: Build and Push Docker Images
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+      
+      - name: Login to DockerHub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v4
+        with:
+          images: yourusername/patients
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+      
+      # Build and push Django image
+      - name: Build and push Django image
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          file: ./compose/django/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}-django
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=yourusername/patients:buildcache-django
+          cache-to: type=registry,ref=yourusername/patients:buildcache-django,mode=max
+      
+      # Build and push Next.js image
+      - name: Build and push Next.js image
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          file: ./client/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}-nextjs
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=yourusername/patients:buildcache-nextjs
+          cache-to: type=registry,ref=yourusername/patients:buildcache-nextjs,mode=max
+
+  deploy:
+    name: Deploy to Production
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Install SSH key
+        uses: shimataro/ssh-key-action@v2
+        with:
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          known_hosts: ${{ secrets.KNOWN_HOSTS }}
+      
+      - name: Deploy to server
+        run: |
+          # Extract version from tag
+          VERSION=${GITHUB_REF#refs/tags/v}
+          
+          # Create deployment directory
+          ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ~/deployments/patients-$VERSION"
+          
+          # Copy production.yml and .env files
+          scp production.yml ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:~/deployments/patients-$VERSION/
+          scp .env.production ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:~/deployments/patients-$VERSION/.env
+          
+          # Create necessary directories
+          ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ~/deployments/patients-$VERSION/compose/nginx/ssl"
+          
+          # Copy Nginx configuration
+          scp -r compose/nginx/conf.d ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:~/deployments/patients-$VERSION/compose/nginx/
+          scp compose/nginx/nginx.conf ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:~/deployments/patients-$VERSION/compose/nginx/
+          
+          # Copy Logstash configuration
+          ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ~/deployments/patients-$VERSION/compose/logstash/pipeline"
+          scp -r compose/logstash/pipeline/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:~/deployments/patients-$VERSION/compose/logstash/pipeline/
+          
+          # Update docker-compose.yml with correct image tags
+          ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ~/deployments/patients-$VERSION && \
+            sed -i 's|image: patients_django|image: yourusername/patients:v$VERSION-django|g' production.yml && \
+            sed -i 's|image: patients_nextjs|image: yourusername/patients:v$VERSION-nextjs|g' production.yml"
+          
+          # Deploy with Docker Compose
+          ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ~/deployments/patients-$VERSION && \
+            docker compose -f production.yml pull && \
+            docker compose -f production.yml up -d"
+          
+          # Run migrations
+          ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ~/deployments/patients-$VERSION && \
+            docker compose -f production.yml exec -T django python manage.py migrate --no-input && \
+            docker compose -f production.yml exec -T django python manage.py collectstatic --no-input"
+          
+          # Create symlink to latest deployment
+          ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "ln -sfn ~/deployments/patients-$VERSION ~/deployments/patients-latest"
+      
+      - name: Notify deployment
+        uses: rtCamp/action-slack-notify@v2
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+          SLACK_CHANNEL: deployments
+          SLACK_TITLE: Deployment Successful
+          SLACK_MESSAGE: 'Patients app v${{ github.ref_name }} has been deployed to production'
+          SLACK_COLOR: good
