@@ -1,5 +1,6 @@
 from django.test import TestCase
 from datetime import date
+from decimal import Decimal
 from patients.models import Patient, GenderChoices, EthnicBackgroundChoices
 from patients.api.serializer import PatientSerializer
 
@@ -15,6 +16,8 @@ class PatientSerializerTest(TestCase):
             'dob': date(1990, 1, 1),
             'sex': GenderChoices.MALE,
             'ethnic_background': EthnicBackgroundChoices.WHITE,
+            'weight': Decimal('75.50'),
+            'height': Decimal('180.00'),
         }
         self.patient = Patient.objects.create(**self.patient_data)
         self.serializer = PatientSerializer(instance=self.patient)
@@ -28,6 +31,9 @@ class PatientSerializerTest(TestCase):
         self.assertIn('dob', data)
         self.assertIn('sex', data)
         self.assertIn('ethnic_background', data)
+        # Weight and height should not be included in the serializer
+        self.assertNotIn('weight', data)
+        self.assertNotIn('height', data)
     
     def test_first_name_field_content(self):
         """Test that the first_name field content is correct."""
@@ -70,6 +76,9 @@ class PatientSerializerTest(TestCase):
         self.assertEqual(patient.dob, date(1995, 5, 15))
         self.assertEqual(patient.sex, GenderChoices.FEMALE)
         self.assertEqual(patient.ethnic_background, EthnicBackgroundChoices.ASIAN)
+        # Weight and height should have default values
+        self.assertEqual(patient.weight, Decimal('0'))
+        self.assertEqual(patient.height, Decimal('0'))
     
     def test_invalid_data(self):
         """Test that the serializer validates data properly."""

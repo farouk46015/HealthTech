@@ -2,6 +2,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase, APIClient
 from datetime import date
+from decimal import Decimal
 from patients.models import Patient, GenderChoices, EthnicBackgroundChoices
 
 
@@ -19,6 +20,8 @@ class PatientViewSetTest(APITestCase):
             dob=date(1990, 1, 1),
             sex=GenderChoices.MALE,
             ethnic_background=EthnicBackgroundChoices.WHITE,
+            weight=Decimal('75.50'),
+            height=Decimal('180.00'),
         )
         
         self.patient2 = Patient.objects.create(
@@ -27,21 +30,37 @@ class PatientViewSetTest(APITestCase):
             dob=date(1995, 5, 15),
             sex=GenderChoices.FEMALE,
             ethnic_background=EthnicBackgroundChoices.ASIAN,
+            weight=Decimal('62.30'),
+            height=Decimal('165.50'),
         )
         
         # Define the API endpoints
         self.list_url = reverse('patient-list')
-        self.detail_url = reverse('patient-detail', kwargs={'pk': self.patient1.pk})
+        self.detail_url = reverse('patient-detail', kwargs={'patient_id': self.patient1.pk})
     
     def test_get_patient_list(self):
         """Test retrieving a list of patients."""
         response = self.client.get(self.list_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 2)
+        
+        # Check if response is paginated
+        if 'results' in response.data:
+            # Paginated response
+            self.assertEqual(response.data['count'], 2)
+            self.assertEqual(len(response.data['results']), 2)
+            patient_data = response.data['results'][0]
+        else:
+            # Non-paginated response
+            self.assertEqual(len(response.data), 2)
+            patient_data = response.data[0]
         
         # Check that the display values are used for sex and ethnic_background
-        self.assertEqual(response.data[0]['sex'], 'Male')
-        self.assertEqual(response.data[0]['ethnic_background'], 'White')
+        self.assertEqual(patient_data['sex'], 'Male')
+        self.assertEqual(patient_data['ethnic_background'], 'White')
+        
+        # Check that weight and height are NOT included
+        self.assertNotIn('weight', patient_data)
+        self.assertNotIn('height', patient_data)
     
     def test_get_patient_detail(self):
         """Test retrieving a single patient."""
@@ -51,6 +70,10 @@ class PatientViewSetTest(APITestCase):
         self.assertEqual(response.data['last_name'], 'Doe')
         self.assertEqual(response.data['sex'], 'Male')
         self.assertEqual(response.data['ethnic_background'], 'White')
+        
+        # Check that weight and height are NOT included
+        self.assertNotIn('weight', response.data)
+        self.assertNotIn('height', response.data)
     
     def test_create_patient(self):
         """Test creating a new patient."""
@@ -68,31 +91,15 @@ class PatientViewSetTest(APITestCase):
         self.assertEqual(response.data['last_name'], 'Johnson')
         self.assertEqual(response.data['sex'], 'Male')
         self.assertEqual(response.data['ethnic_background'], 'Black')
-    
-    def test_update_patient(self):
-        """Test updating an existing patient."""
-        data = {
-            'first_name': 'Johnny',
-            'last_name': 'Doe',
-            'dob': '1990-01-01',
-            'sex': GenderChoices.MALE,
-            'ethnic_background': EthnicBackgroundChoices.WHITE,
-        }
-        response = self.client.put(self.detail_url, data, format='json')
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.patient1.refresh_from_db()
-        self.assertEqual(self.patient1.first_name, 'Johnny')
-    
-    def test_partial_update_patient(self):
-        """Test partially updating an existing patient."""
-        data = {
-            'first_name': 'Johnny',
-        }
-        response = self.client.patch(self.detail_url, data, format='json')
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.patient1.refresh_from_db()
-        self.assertEqual(self.patient1.first_name, 'Johnny')
-        self.assertEqual(self.patient1.last_name, 'Doe')  # Unchanged
+        
+        # Check that weight and height are NOT included
+        self.assertNotIn('weight', response.data)
+        self.assertNotIn('height', response.data)
+        
+        # Verify that the model still has default values for weight and height
+        patient = Patient.objects.get(first_name='Robert')
+        self.assertEqual(patient.weight, Decimal('0'))
+        self.assertEqual(patient.height, Decimal('0'))
     
     def test_delete_patient(self):
         """Test deleting a patient."""

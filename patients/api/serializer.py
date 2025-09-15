@@ -5,7 +5,7 @@ from ..models import Patient
 class PatientSerializer(ModelSerializer):
     class Meta:
         model = Patient
-        fields = '__all__'
+        fields = ('id', 'first_name', 'last_name', 'dob', 'sex', 'ethnic_background')
     
     def to_representation(self, instance):
         # Get the default representation

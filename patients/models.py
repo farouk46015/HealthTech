@@ -28,6 +28,9 @@ class Patient(models.Model):
     ])
     sex = models.CharField(max_length=1, choices=GenderChoices.choices)
     ethnic_background = models.CharField(max_length=1, choices=EthnicBackgroundChoices.choices)
+    weight = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    height = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+
 
 
     def __str__(self) -> str:

@@ -1,6 +1,7 @@
 from django.test import TestCase
 from django.core.exceptions import ValidationError
 from datetime import date, timedelta
+from decimal import Decimal
 from patients.models import Patient, GenderChoices, EthnicBackgroundChoices
 
 
@@ -15,6 +16,8 @@ class PatientModelTest(TestCase):
             'dob': date(1990, 1, 1),
             'sex': GenderChoices.MALE,
             'ethnic_background': EthnicBackgroundChoices.WHITE,
+            'weight': Decimal('75.50'),
+            'height': Decimal('180.00'),
         }
         self.patient = Patient.objects.create(**self.patient_data)
     
@@ -25,6 +28,8 @@ class PatientModelTest(TestCase):
         self.assertEqual(self.patient.dob, date(1990, 1, 1))
         self.assertEqual(self.patient.sex, GenderChoices.MALE)
         self.assertEqual(self.patient.ethnic_background, EthnicBackgroundChoices.WHITE)
+        self.assertEqual(self.patient.weight, Decimal('75.50'))
+        self.assertEqual(self.patient.height, Decimal('180.00'))
     
     def test_patient_str_representation(self):
         """Test the string representation of a patient."""
@@ -38,6 +43,8 @@ class PatientModelTest(TestCase):
             dob=date(1899, 12, 31),  # Date before 1900
             sex=GenderChoices.FEMALE,
             ethnic_background=EthnicBackgroundChoices.ASIAN,
+            weight=Decimal('62.30'),
+            height=Decimal('165.50'),
         )
         
         # Django's full_clean() method runs all validators
@@ -53,6 +60,8 @@ class PatientModelTest(TestCase):
             dob=future_date,  # Date in the future
             sex=GenderChoices.FEMALE,
             ethnic_background=EthnicBackgroundChoices.ASIAN,
+            weight=Decimal('62.30'),
+            height=Decimal('165.50'),
         )
         
         # Django's full_clean() method runs all validators
@@ -69,6 +78,8 @@ class PatientModelTest(TestCase):
                 dob=date(2000, 1, 1),
                 sex=choice,
                 ethnic_background=EthnicBackgroundChoices.WHITE,
+                weight=Decimal('70.00'),
+                height=Decimal('175.00'),
             )
             patient.full_clean()  # Should not raise ValidationError
         
@@ -79,6 +90,8 @@ class PatientModelTest(TestCase):
             dob=date(2000, 1, 1),
             sex='X',  # Invalid choice
             ethnic_background=EthnicBackgroundChoices.WHITE,
+            weight=Decimal('70.00'),
+            height=Decimal('175.00'),
         )
         with self.assertRaises(ValidationError):
             patient.full_clean()
@@ -93,6 +106,8 @@ class PatientModelTest(TestCase):
                 dob=date(2000, 1, 1),
                 sex=GenderChoices.MALE,
                 ethnic_background=choice,
+                weight=Decimal('70.00'),
+                height=Decimal('175.00'),
             )
             patient.full_clean()  # Should not raise ValidationError
         
@@ -103,6 +118,30 @@ class PatientModelTest(TestCase):
             dob=date(2000, 1, 1),
             sex=GenderChoices.MALE,
             ethnic_background='X',  # Invalid choice
+            weight=Decimal('70.00'),
+            height=Decimal('175.00'),
         )
         with self.assertRaises(ValidationError):
             patient.full_clean()
+    
+    def test_weight_default(self):
+        """Test that weight has a default value of 0."""
+        patient = Patient.objects.create(
+            first_name='Test',
+            last_name='User',
+            dob=date(2000, 1, 1),
+            sex=GenderChoices.MALE,
+            ethnic_background=EthnicBackgroundChoices.WHITE,
+        )
+        self.assertEqual(patient.weight, Decimal('0'))
+    
+    def test_height_default(self):
+        """Test that height has a default value of 0."""
+        patient = Patient.objects.create(
+            first_name='Test',
+            last_name='User',
+            dob=date(2000, 1, 1),
+            sex=GenderChoices.MALE,
+            ethnic_background=EthnicBackgroundChoices.WHITE,
+        )
+        self.assertEqual(patient.height, Decimal('0'))

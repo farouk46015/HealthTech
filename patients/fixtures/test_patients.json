@@ -7,7 +7,9 @@
       "last_name": "Doe",
       "dob": "1990-01-01",
       "sex": "M",
-      "ethnic_background": "W"
+      "ethnic_background": "W",
+      "weight": "75.50",
+      "height": "180.00"
     }
   },
   {
@@ -18,7 +20,9 @@
       "last_name": "Smith",
       "dob": "1995-05-15",
       "sex": "F",
-      "ethnic_background": "A"
+      "ethnic_background": "A",
+      "weight": "62.30",
+      "height": "165.50"
     }
   },
   {
@@ -29,7 +33,9 @@
       "last_name": "Johnson",
       "dob": "1985-03-20",
       "sex": "M",
-      "ethnic_background": "B"
+      "ethnic_background": "B",
+      "weight": "85.20",
+      "height": "190.50"
     }
   },
   {
@@ -40,7 +46,9 @@
       "last_name": "Garcia",
       "dob": "1992-07-12",
       "sex": "F",
-      "ethnic_background": "H"
+      "ethnic_background": "H",
+      "weight": "58.70",
+      "height": "160.00"
     }
   },
   {
@@ -51,7 +59,9 @@
       "last_name": "Taylor",
       "dob": "1988-11-30",
       "sex": "O",
-      "ethnic_background": "O"
+      "ethnic_background": "O",
+      "weight": "70.10",
+      "height": "175.50"
     }
   }
 ]
