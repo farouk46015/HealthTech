@@ -104,11 +104,56 @@ src/
 - **Jest** - Testing framework
 - **React Testing Library** - Component testing utilities
 
+## CI/CD Pipeline
+
+This project uses GitHub Actions for continuous integration and deployment:
+
+### Workflows
+
+1. **Main CI/CD Pipeline** (`.github/workflows/ci-cd.yml`)
+   - Runs on push to `main` and `develop` branches
+   - Includes: linting, type checking, testing, building, security scanning
+   - Deploys to staging (develop) and production (main)
+
+2. **Pull Request Checks** (`.github/workflows/pr-checks.yml`)
+   - Validates PRs with quick checks
+   - Adds automated comments with results
+
+3. **Dependency Updates** (`.github/workflows/dependency-update.yml`)
+   - Weekly automated dependency updates
+   - Creates PRs with updated packages
+
+### Required Secrets
+
+Set these in your GitHub repository settings:
+
+```
+PROD_API_BASE_URL          # Production API URL
+DEV_API_BASE_URL           # Development API URL
+VERCEL_TOKEN               # Vercel deployment token
+VERCEL_ORG_ID              # Vercel organization ID
+VERCEL_PROJECT_ID          # Vercel project ID
+SNYK_TOKEN                 # Snyk security scanning token (optional)
+SLACK_WEBHOOK              # Slack notifications webhook (optional)
+```
+
+### Pipeline Features
+
+- ✅ **Automated Testing** - Full test suite with coverage
+- ✅ **Code Quality** - ESLint and TypeScript checks
+- ✅ **Security Scanning** - Dependency audits and Snyk integration
+- ✅ **Multi-environment Builds** - Separate staging and production builds
+- ✅ **Automated Deployment** - Deploy to Vercel on branch pushes
+- ✅ **Dependency Management** - Weekly automated updates
+- ✅ **Notifications** - Slack integration for deployment status
+
 ## Contributing
 
 1. Fork the repository
-2. Create a feature branch
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Make your changes
 4. Add tests for new functionality
-5. Run the test suite
-6. Submit a pull request
+5. Run the test suite (`yarn test`)
+6. Commit your changes (`git commit -m 'Add amazing feature'`)
+7. Push to the branch (`git push origin feature/amazing-feature`)
+8. Open a Pull Request
