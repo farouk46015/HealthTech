@@ -1,19 +1,25 @@
-# Base image
+# Multi-stage build for production
 FROM node:20-alpine AS base
 
-# Set working directory
+# Install dependencies only when needed
+FROM base AS deps
 WORKDIR /app
 
-# Install dependencies
-FROM base AS deps
-COPY client/package.json ./
-
-RUN npm install
+# Copy package files
+COPY package.json yarn.lock* ./
+RUN yarn install --frozen-lockfile --production=false
 
 # Build the application
-FROM deps AS builder
-COPY client/ ./
-RUN npm run build
+FROM base AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+
+# Copy environment file for build
+COPY .env.example .env.local* ./
+
+# Build the Next.js application
+RUN yarn build
 
 # Production image
 FROM base AS runner
@@ -21,14 +27,22 @@ WORKDIR /app
 
 ENV NODE_ENV production
 
-# Copy built assets from builder stage
-COPY --from=builder /app/.next ./.next
+# Create nextjs user
+RUN addgroup --system --gid 1001 nodejs
+RUN adduser --system --uid 1001 nextjs
+
+# Copy built application
 COPY --from=builder /app/public ./public
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+USER nextjs
 
 # Expose port
 EXPOSE 3000
 
+ENV PORT 3000
+ENV HOSTNAME "0.0.0.0"
+
 # Start the application
-CMD ["npm", "start"]
+CMD ["node", "server.js"]

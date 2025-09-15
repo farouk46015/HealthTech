@@ -1,5 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import PatientsList from '../PatientsList'
 import { PatientsResponse } from '../../types/patient'
 
@@ -46,7 +45,7 @@ describe('PatientsList Component', () => {
 
     render(<PatientsList />)
     
-    expect(screen.getByRole('generic')).toHaveClass('animate-spin')
+    expect(screen.getByTestId('loading-spinner')).toHaveClass('animate-spin')
   })
 
   it('renders patients list after successful fetch', async () => {

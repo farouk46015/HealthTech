@@ -33,7 +33,7 @@ const PatientsList = () => {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
         <div className="flex justify-center items-center p-8">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-blue-600"></div>
+          <div data-testid="loading-spinner" className="animate-spin rounded-full h-12 w-12 border-b-4 border-blue-600"></div>
         </div>
       </div>
     );

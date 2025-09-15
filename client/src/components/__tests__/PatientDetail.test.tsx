@@ -1,6 +1,4 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { useRouter } from 'next/navigation'
 import PatientDetail from '../PatientDetail'
 import { Patient } from '../../types/patient'
 
@@ -47,7 +45,7 @@ describe('PatientDetail Component', () => {
 
     render(<PatientDetail patientId="1" />)
     
-    expect(screen.getByRole('generic')).toHaveClass('animate-spin')
+    expect(screen.getByTestId('loading-spinner')).toHaveClass('animate-spin')
   })
 
   it('renders patient details after successful fetch', async () => {
@@ -141,9 +139,9 @@ describe('PatientDetail Component', () => {
     })
 
     // Check if confirmation modal appears
-    expect(screen.getByText('Delete Patient')).toBeInTheDocument()
-    expect(screen.getByText(/Are you sure you want to delete John Doe/)).toBeInTheDocument()
-    expect(screen.getByText('This action cannot be undone.')).toBeInTheDocument()
+    expect(screen.getAllByText('Delete Patient')).toHaveLength(2) // Button + Modal title
+    expect(screen.getByText(/Are you sure you want to delete John Doe\?/)).toBeInTheDocument()
+    expect(screen.getByText(/This action cannot be undone\./)).toBeInTheDocument()
   })
 
   it('cancels delete when cancel button is clicked in modal', async () => {
