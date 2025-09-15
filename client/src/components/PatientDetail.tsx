@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Patient } from "../types/patient";
+import { apiEndpoints } from "../utils/api";
 
 interface PatientDetailProps {
   patientId: string;
@@ -19,7 +20,7 @@ const PatientDetail = ({ patientId }: PatientDetailProps) => {
   useEffect(() => {
     const fetchPatient = async () => {
       try {
-        const response = await fetch(`http://127.0.0.1:8000/api/patients/${patientId}/`);
+        const response = await fetch(apiEndpoints.patient(patientId));
         if (!response.ok) {
           throw new Error("Failed to fetch patient details");
         }
@@ -38,7 +39,7 @@ const PatientDetail = ({ patientId }: PatientDetailProps) => {
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      const response = await fetch(`http://127.0.0.1:8000/api/patients/${patientId}/`, {
+      const response = await fetch(apiEndpoints.patient(patientId), {
         method: "DELETE",
       });
       
