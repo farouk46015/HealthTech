@@ -3,6 +3,7 @@ from rest_framework import mixins, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+
 from requests.exceptions import RequestException
 import logging
 
@@ -10,8 +11,11 @@ from patients.api.serializer import PatientSerializer
 from patients.models import Patient
 from utils.cache_manager import ProcessCacheManager
 from utils.api_service import PatientProcessService
+from utils.throttle import PatientProcessRateThrottle
 
 logger = logging.getLogger(__name__)
+
+
 
 class PatientViewSet(mixins.ListModelMixin,
                      mixins.CreateModelMixin,
@@ -23,7 +27,7 @@ class PatientViewSet(mixins.ListModelMixin,
     lookup_field = "id"
     lookup_url_kwarg = "patient_id"
 
-    @action(detail=True, methods=["post"])
+    @action(detail=True, methods=["post"], throttle_classes=[PatientProcessRateThrottle])
     def process(self, request, patient_id):
         """
         Process patient data by calling an external API and caching the results.
@@ -31,6 +35,8 @@ class PatientViewSet(mixins.ListModelMixin,
         This endpoint expects a POST request with weight and height data.
         It will first check the cache for existing results, and if not found,
         call the external API to process the data.
+        
+        This API endpoint has a rate limit of 100 API calls per minute.
         
         Request body format:
         {
