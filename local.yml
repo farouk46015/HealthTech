@@ -23,6 +23,24 @@ services:
       bash -c "python manage.py migrate &&
                python manage.py runserver 0.0.0.0:8000"
 
+  nextjs:
+    build:
+      context: ./client
+      dockerfile: Dockerfile.dev
+    image: patients_nextjs_dev
+    container_name: patients_nextjs_dev
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+      - /app/.next
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+    depends_on:
+      - django
+    command: npm run dev
+
   postgres:
     image: postgres:14
     container_name: patients_postgres
