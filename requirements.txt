@@ -23,3 +23,5 @@ coverage==7.3.2
 psycopg2-binary==2.9.10
 gunicorn==21.2.0
 django-redis==6.0.0
+requests==2.31.0
+requests==2.31.0
