@@ -3,7 +3,9 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Patient } from "../types/patient";
+import { ProcessData, ChartDataPoint } from "../types/process";
 import { apiEndpoints } from "../utils/api";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
 interface PatientDetailProps {
   patientId: string;
@@ -15,6 +17,9 @@ const PatientDetail = ({ patientId }: PatientDetailProps) => {
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [processData, setProcessData] = useState<ProcessData | null>(null);
+  const [processingData, setProcessingData] = useState(false);
+  const [processError, setProcessError] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -53,6 +58,35 @@ const PatientDetail = ({ patientId }: PatientDetailProps) => {
       setError(err instanceof Error ? err.message : "An error occurred while deleting");
       setDeleting(false);
     }
+  };
+
+  const handleProcess = async () => {
+    setProcessingData(true);
+    setProcessError(null);
+    
+    try {
+      const response = await fetch(`${apiEndpoints.patient(patientId)}process/`, {
+        method: "POST",
+      });
+      
+      if (!response.ok) {
+        throw new Error("Failed to process patient data");
+      }
+      
+      const data: ProcessData = await response.json();
+      setProcessData(data);
+    } catch (err) {
+      setProcessError(err instanceof Error ? err.message : "An error occurred while processing");
+    } finally {
+      setProcessingData(false);
+    }
+  };
+
+  const formatChartData = (results: Array<[number, number]>): ChartDataPoint[] => {
+    return results.map(([concentration, duration]) => ({
+      concentration,
+      duration
+    }));
   };
 
   if (loading) {
@@ -241,19 +275,175 @@ const PatientDetail = ({ patientId }: PatientDetailProps) => {
                   Active Patient Record
                 </span>
               </div>
-              <button
-                onClick={() => setShowDeleteConfirm(true)}
-                disabled={deleting}
-                className="inline-flex items-center px-6 py-3 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:bg-red-400 transition-all duration-200 transform hover:scale-105 disabled:transform-none"
-              >
-                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-                {deleting ? "Deleting..." : "Delete Patient"}
-              </button>
+              <div className="flex gap-3">
+                <button
+                  onClick={handleProcess}
+                  disabled={processingData}
+                  className="inline-flex items-center px-6 py-3 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 transition-all duration-200 transform hover:scale-105 disabled:transform-none"
+                >
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                  {processingData ? "Processing..." : "Process Data"}
+                </button>
+                <button
+                  onClick={() => setShowDeleteConfirm(true)}
+                  disabled={deleting}
+                  className="inline-flex items-center px-6 py-3 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:bg-red-400 transition-all duration-200 transform hover:scale-105 disabled:transform-none"
+                >
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                  {deleting ? "Deleting..." : "Delete Patient"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
+
+        {/* Process Data Section */}
+        {processError && (
+          <div className="mt-6 bg-red-50 border border-red-200 rounded-xl p-6">
+            <div className="flex items-center">
+              <svg className="w-6 h-6 text-red-600 mr-3" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+              </svg>
+              <div>
+                <h3 className="text-lg font-medium text-red-800">Process Error</h3>
+                <p className="mt-1 text-sm text-red-700">{processError}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {processData && (
+          <div className="mt-6 bg-white shadow-xl rounded-2xl overflow-hidden border border-gray-100">
+            {/* Process Data Header */}
+            <div className="bg-gradient-to-r from-green-600 to-teal-600 px-8 py-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold text-white mb-1">Process Results</h2>
+                  <p className="text-green-100">Patient analysis and measurements</p>
+                </div>
+                <div className="text-green-100">
+                  <svg className="w-8 h-8" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-8">
+              {/* Patient Metrics */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-2">Weight</h3>
+                      <div className="text-3xl font-bold text-blue-600">
+                        {processData.patient.weight.value}
+                        <span className="text-lg text-gray-500 ml-1">{processData.patient.weight.unit}</span>
+                      </div>
+                    </div>
+                    <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                      <svg className="w-6 h-6 text-blue-600" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-gradient-to-r from-green-50 to-emerald-50 rounded-xl p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-2">Height</h3>
+                      <div className="text-3xl font-bold text-green-600">
+                        {processData.patient.height.value}
+                        <span className="text-lg text-gray-500 ml-1">{processData.patient.height.unit}</span>
+                      </div>
+                    </div>
+                    <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                      <svg className="w-6 h-6 text-green-600" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Chart Section */}
+              <div className="bg-gray-50 rounded-xl p-6">
+                <h3 className="text-xl font-semibold text-gray-900 mb-4 flex items-center">
+                  <svg className="w-5 h-5 mr-2 text-purple-600" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                  Concentration vs Duration Analysis
+                </h3>
+                
+                <div className="bg-white rounded-lg p-4 shadow-sm">
+                  <ResponsiveContainer width="100%" height={400}>
+                    <LineChart data={formatChartData(processData.results)}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                      <XAxis 
+                        dataKey="concentration" 
+                        stroke="#6b7280"
+                        fontSize={12}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <YAxis 
+                        stroke="#6b7280"
+                        fontSize={12}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <Tooltip 
+                        contentStyle={{
+                          backgroundColor: '#f9fafb',
+                          border: '1px solid #e5e7eb',
+                          borderRadius: '8px',
+                          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                        }}
+                        labelFormatter={(value) => `Concentration: ${value}`}
+                        formatter={(value, name) => [value, 'Duration (30m)']} 
+                      />
+                      <Legend />
+                      <Line 
+                        type="monotone" 
+                        dataKey="duration" 
+                        stroke="#8b5cf6" 
+                        strokeWidth={3}
+                        dot={{ fill: '#8b5cf6', strokeWidth: 2, r: 4 }}
+                        activeDot={{ r: 6, stroke: '#8b5cf6', strokeWidth: 2 }}
+                        name="Duration (30m)"
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {/* Data Summary */}
+                <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="bg-white rounded-lg p-4 text-center">
+                    <div className="text-2xl font-bold text-gray-900">{processData.results.length}</div>
+                    <div className="text-sm text-gray-600">Data Points</div>
+                  </div>
+                  <div className="bg-white rounded-lg p-4 text-center">
+                    <div className="text-2xl font-bold text-purple-600">
+                      {Math.max(...processData.results.map(([concentration]) => concentration))}
+                    </div>
+                    <div className="text-sm text-gray-600">Max Concentration</div>
+                  </div>
+                  <div className="bg-white rounded-lg p-4 text-center">
+                    <div className="text-2xl font-bold text-indigo-600">
+                      {Math.max(...processData.results.map(([, duration]) => duration))}
+                    </div>
+                    <div className="text-sm text-gray-600">Max Duration</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Delete Confirmation Modal */}
